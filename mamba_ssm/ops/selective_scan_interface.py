@@ -85,9 +85,12 @@ class SelectiveScanFn(torch.autograd.Function):
             False  # option to recompute out_z, not used here
         )
         dz = rest[0] if ctx.has_z else None
-        # wmx return d_init_state
+        # wmx return d_init_state. The modified C++ bwd ALWAYS pushes d_prev_state as its LAST
+        # return, so rest[-1] is d_prev_state whether or not z is present (z only adds dz at rest[0]).
+        # The old `len(rest) > 1` guard dropped the grad in the z=None case — exactly what UNIPHY's
+        # PCS/PCP (mamba_pcp/mamba_bpcp, z not passed) uses — so prev_state silently got no gradient.
         if prev_state is not None:
-            d_init_state = rest[-1] if len(rest) > 1 else None
+            d_init_state = rest[-1] if len(rest) >= 1 else None
         else:
             d_init_state = None
 
